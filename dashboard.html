@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>AI Dev Team · Command Center</title>
+  <style>
+    :root {
+      --ink: #e8eef7; --muted: #8493a8; --faint: #526176; --panel: #101a2a;
+      --panel-2: #0d1624; --line: #203048; --cyan: #62d9ed; --blue: #76a7ff;
+      --green: #73d69c; --amber: #f2c36b; --red: #f07d86; --shadow: 0 18px 50px #02070f66;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; color: var(--ink); background: #08111d;
+      font: 14px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    button { font: inherit; }
+    .shell { max-width: 1500px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 44px) 40px; }
+    .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 26px; }
+    .eyebrow { color: var(--cyan); text-transform: uppercase; letter-spacing: .18em; font-size: 11px; font-weight: 700; }
+    h1 { margin: 7px 0 6px; font-size: clamp(24px, 3vw, 36px); letter-spacing: -.035em; font-weight: 650; }
+    .subtitle { color: var(--muted); margin: 0; }
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+    .live { display: flex; gap: 8px; align-items: center; color: var(--green); font-size: 12px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 14px currentColor; }
+    .btn { border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: #142338; padding: 9px 13px; cursor: pointer; transition: .18s ease; }
+    .btn:hover { border-color: var(--cyan); background: #1a3049; transform: translateY(-1px); }
+    .btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    .btn.primary { background: var(--cyan); border-color: var(--cyan); color: #08202a; font-weight: 700; }
+    .btn.danger { color: var(--red); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+    .metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .metric, .panel { border: 1px solid var(--line); background: linear-gradient(145deg, #122139, var(--panel)); box-shadow: var(--shadow); }
+    .metric { padding: 16px 17px; border-radius: 10px; min-height: 100px; position: relative; overflow: hidden; }
+    .metric::after { content: ""; position: absolute; width: 90px; height: 90px; right: -45px; bottom: -50px; border-radius: 50%; background: var(--accent, var(--cyan)); opacity: .08; }
+    .metric-label { color: var(--muted); text-transform: uppercase; letter-spacing: .1em; font-size: 10px; font-weight: 700; }
+    .metric-value { margin-top: 8px; font-size: 27px; font-weight: 650; letter-spacing: -.04em; }
+    .metric-detail { color: var(--faint); font-size: 12px; margin-top: 3px; }
+    .network-stage { min-height: 232px; position: relative; overflow: hidden; margin-bottom: 16px; border: 1px solid #1b2d36; border-radius: 12px; background: #040609; box-shadow: 0 20px 60px #02040699; isolation: isolate; }
+    .network-stage::after { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(circle at 50% 52%, #c6f56b12, transparent 30%), linear-gradient(90deg, #040609cc, transparent 48%, #040609cc); pointer-events: none; }
+    #network-canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .92; }
+    .network-content { position: relative; z-index: 1; min-height: 232px; padding: 22px 24px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+    .network-kicker { color: #b9d96a; text-transform: uppercase; letter-spacing: .18em; font-size: 10px; font-weight: 750; }
+    .network-heading { display: flex; justify-content: space-between; align-items: end; gap: 20px; }
+    .network-heading h2 { margin: 7px 0 4px; font-size: clamp(24px, 3vw, 34px); letter-spacing: -.04em; font-weight: 600; }
+    .network-heading p { margin: 0; color: #9aa6a7; font-size: 12px; }
+    .network-readout { display: grid; justify-items: end; gap: 3px; color: #81908e; font-size: 10px; text-transform: uppercase; letter-spacing: .12em; }
+    .network-readout strong { color: #e4f7a5; font: 650 25px/1 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: -.06em; }
+    .network-legend { display: flex; gap: 14px; color: #71807d; font-size: 10px; text-transform: uppercase; letter-spacing: .1em; }
+    .network-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .network-legend i { width: 6px; height: 6px; border-radius: 50%; background: #c8f56d; box-shadow: 0 0 9px #c8f56d; }
+    .network-legend span:last-child i { background: #d7e4e4; box-shadow: 0 0 9px #d7e4e4; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(310px, .8fr); gap: 16px; align-items: start; }
+    .panel { border-radius: 10px; overflow: hidden; }
+    .panel-head { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 17px 19px; border-bottom: 1px solid var(--line); }
+    .panel-title { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+    .panel-kicker { color: var(--muted); font-size: 12px; }
+    .queue { min-height: 408px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 690px; }
+    th { padding: 11px 19px; text-align: left; color: var(--faint); font-size: 10px; text-transform: uppercase; letter-spacing: .12em; font-weight: 700; }
+    td { padding: 13px 19px; border-top: 1px solid #1a2940; vertical-align: middle; }
+    tr:hover td { background: #15243a66; }
+    .task-id { color: var(--cyan); font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .task-title { color: var(--ink); font-weight: 600; max-width: 290px; }
+    .task-meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .badge { display: inline-flex; align-items: center; border: 1px solid currentColor; border-radius: 999px; padding: 3px 8px; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; font-weight: 750; white-space: nowrap; }
+    .green { color: var(--green); } .amber { color: var(--amber); } .red { color: var(--red); } .blue { color: var(--blue); } .cyan { color: var(--cyan); }
+    .empty { padding: 55px 24px; text-align: center; color: var(--muted); }
+    .empty strong { display: block; color: var(--ink); font-size: 16px; margin-bottom: 6px; }
+    .rail { display: grid; gap: 16px; }
+    .rail-body { padding: 17px 19px; }
+    .health-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid #1a2940; }
+    .health-row:last-child { border-bottom: 0; }
+    .health-label { color: var(--muted); }
+    .health-value { font-weight: 650; }
+    .pipeline { display: grid; gap: 3px; }
+    .stage { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; min-height: 30px; color: var(--faint); }
+    .stage-marker { width: 8px; height: 8px; margin-left: 2px; border: 1px solid currentColor; border-radius: 50%; }
+    .stage.done, .stage.current { color: var(--cyan); } .stage.current .stage-marker { background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
+    .stage-name { font-size: 12px; } .stage-agent { color: var(--faint); font-size: 11px; }
+    .approvals { display: grid; gap: 10px; }
+    .approval-item { padding: 12px; border: 1px solid #3a3041; border-left: 3px solid var(--amber); border-radius: 7px; background: #1b1d2a; }
+    .approval-item strong { display: block; margin: 4px 0 10px; }
+    .approval-actions { display: flex; gap: 8px; }
+    .approval-actions .btn { padding: 7px 9px; font-size: 12px; }
+    .activity { margin-top: 16px; }
+    .activity-list { padding: 4px 19px 15px; }
+    .event { display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; padding: 10px 0; border-bottom: 1px solid #1a2940; font-size: 12px; }
+    .event:last-child { border-bottom: 0; } .event-dot { width: 6px; height: 6px; margin-top: 6px; border-radius: 50%; background: var(--blue); }
+    .event-text { color: var(--muted); } .event-text b { color: var(--ink); font-weight: 600; } .event-time { color: var(--faint); white-space: nowrap; }
+    .notice { padding: 11px 14px; border: 1px solid #25405a; border-radius: 8px; color: var(--muted); background: #0d1d2d; font-size: 12px; }
+    .chat { margin-top: 16px; }
+    .chat-tools { display: flex; align-items: center; gap: 8px; }
+    .select, .chat-input { border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: #0b1524; }
+    .select { padding: 8px 10px; min-width: 190px; }
+    .select:focus-visible, .chat-input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    .chat-messages { min-height: 220px; max-height: 430px; overflow-y: auto; padding: 18px 19px; display: grid; gap: 12px; background: #0a1422; }
+    .chat-empty { color: var(--muted); text-align: center; padding: 46px 18px; }
+    .chat-message { max-width: min(820px, 88%); padding: 11px 13px; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .chat-message.user { justify-self: end; background: #17314b; border: 1px solid #2b5273; }
+    .chat-message.assistant { justify-self: start; background: #121f31; border: 1px solid var(--line); }
+    .chat-role { color: var(--cyan); text-transform: uppercase; letter-spacing: .11em; font-size: 10px; font-weight: 750; margin-bottom: 4px; }
+    .chat-composer { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 13px 19px; border-top: 1px solid var(--line); }
+    .chat-input { width: 100%; min-height: 42px; max-height: 140px; padding: 11px 12px; resize: vertical; }
+    .chat-status { padding: 0 19px 11px; color: var(--faint); font-size: 11px; }
+    .model-panel { margin-top: 16px; }
+    .model-body { padding: 17px 19px; display: grid; gap: 14px; }
+    .model-grid { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
+    .field { display: grid; gap: 5px; color: var(--muted); font-size: 11px; }
+    .field input { width: 100%; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: #0b1524; padding: 10px 11px; font: inherit; }
+    .field input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    .model-status { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-size: 12px; }
+    .model-status strong { color: var(--ink); }
+    .model-note { color: var(--faint); font-size: 11px; }
+    .notice b { color: var(--cyan); }
+    footer { padding-top: 18px; color: var(--faint); font-size: 11px; display: flex; justify-content: space-between; gap: 12px; }
+    @media (max-width: 1050px) { .metrics { grid-template-columns: repeat(3, 1fr); } .layout { grid-template-columns: 1fr; } .rail { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 650px) { .shell { padding: 20px 12px 28px; } .topbar { flex-direction: column; } .top-actions { width: 100%; justify-content: space-between; } .metrics { grid-template-columns: repeat(2, 1fr); } .metric { min-height: 86px; padding: 12px; } .metric-value { font-size: 23px; } .rail { grid-template-columns: 1fr; } footer { flex-direction: column; } }
+    @media (max-width: 650px) { .panel-head { align-items: flex-start; flex-direction: column; } .chat-tools { width: 100%; } .select { flex: 1; min-width: 0; } .chat-composer { grid-template-columns: 1fr; } .chat-message { max-width: 94%; } .model-grid { grid-template-columns: 1fr; } .network-stage, .network-content { min-height: 190px; } .network-content { padding: 17px; } .network-heading { align-items: start; } .network-heading h2 { font-size: 25px; } .network-readout { display: none; } }
+    @media (prefers-reduced-motion: reduce) { #network-canvas { opacity: .78; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">AI development team / local operations</div>
+        <h1>Command center</h1>
+        <p class="subtitle">A clear view of delivery health, human gates, and the next safe action.</p>
+      </div>
+      <div class="top-actions">
+        <div class="live"><span class="dot"></span><span id="live-state">Connecting</span></div>
+        <button class="btn" id="refresh" type="button">Refresh</button>
+      </div>
+    </header>
+
+    <section class="network-stage" aria-labelledby="mesh-title"><canvas id="network-canvas" aria-hidden="true"></canvas><div class="network-content"><div><div class="network-kicker">Live orchestration field / local signal</div><div class="network-heading"><div><h2 id="mesh-title">Agent mesh</h2><p>Distributed context, bounded tools, human approval at the edge.</p></div><div class="network-readout"><strong id="mesh-agent-count">—</strong><span>agents visible</span></div></div></div><div class="network-legend"><span><i></i> active signal</span><span><i></i> orchestration link</span></div></div></section>
+    <section class="metrics" aria-label="System metrics">
+      <article class="metric" style="--accent:var(--green)"><div class="metric-label">System posture</div><div id="metric-system" class="metric-value green">—</div><div id="metric-system-detail" class="metric-detail">Loading state</div></article>
+      <article class="metric" style="--accent:var(--cyan)"><div class="metric-label">Active work</div><div id="metric-active" class="metric-value">—</div><div class="metric-detail">Tracked tasks in motion</div></article>
+      <article class="metric" style="--accent:var(--amber)"><div class="metric-label">Human gates</div><div id="metric-approval" class="metric-value amber">—</div><div class="metric-detail">Awaiting operator decision</div></article>
+      <article class="metric" style="--accent:var(--red)"><div class="metric-label">Blocked</div><div id="metric-blocked" class="metric-value red">—</div><div class="metric-detail">Needs intervention</div></article>
+      <article class="metric" style="--accent:var(--blue)"><div class="metric-label">Repository</div><div id="metric-git" class="metric-value">—</div><div id="metric-git-detail" class="metric-detail">Working tree signal</div></article>
+    </section>
+
+    <div class="layout">
+      <section class="panel queue" aria-labelledby="queue-title">
+        <div class="panel-head"><div><div id="queue-title" class="panel-title">Delivery queue</div><div class="panel-kicker">The work that needs attention now</div></div><span id="queue-count" class="panel-kicker">—</span></div>
+        <div id="queue-content" class="table-wrap"></div>
+      </section>
+
+      <aside class="rail">
+        <section class="panel" aria-labelledby="health-title"><div class="panel-head"><div><div id="health-title" class="panel-title">Control health</div><div class="panel-kicker">Operational readiness signals</div></div></div><div id="health-content" class="rail-body"></div></section>
+        <section class="panel" aria-labelledby="pipeline-title"><div class="panel-head"><div><div id="pipeline-title" class="panel-title">Pipeline position</div><div class="panel-kicker">Deterministic delivery path</div></div></div><div id="pipeline-content" class="rail-body pipeline"></div></section>
+        <section class="panel" aria-labelledby="approval-title"><div class="panel-head"><div><div id="approval-title" class="panel-title">Approval desk</div><div class="panel-kicker">Human-controlled completion</div></div></div><div id="approval-content" class="rail-body approvals"></div></section>
+      </aside>
+    </div>
+
+    <section class="panel activity" aria-labelledby="activity-title"><div class="panel-head"><div><div id="activity-title" class="panel-title">Recent activity</div><div class="panel-kicker">Latest recorded transitions</div></div><span class="panel-kicker">Audit-backed</span></div><div id="activity-content" class="activity-list"></div></section>
+    <section class="panel chat" aria-labelledby="chat-title"><div class="panel-head"><div><div id="chat-title" class="panel-title" role="heading" aria-level="2">Agent console</div><div class="panel-kicker">Talk to the team from the same local session used by the CLI</div></div><div class="chat-tools"><label class="panel-kicker" for="chat-agent">Agent</label><select id="chat-agent" class="select" aria-label="Chat agent"></select><button class="btn" id="new-chat" type="button">New session</button></div></div><div id="chat-messages" class="chat-messages" role="log" aria-live="polite"><div class="chat-empty">Select an agent and send a message to begin.</div></div><div id="chat-status" class="chat-status">Local-only chat · session loading</div><form id="chat-form" class="chat-composer"><textarea id="chat-input" class="chat-input" rows="1" maxlength="4000" placeholder="Ask the Development Director what should happen next…" aria-label="Message the selected agent"></textarea><button id="chat-send" class="btn primary" type="submit">Send</button></form></section>
+    <section class="panel model-panel" aria-labelledby="model-title"><div class="panel-head"><div><div id="model-title" class="panel-title">Model runtime</div><div class="panel-kicker">Apply a model change to all agents in this local process</div></div><span id="model-runtime-status" class="badge blue">Loading</span></div><div class="model-body"><div id="model-status" class="model-status"></div><form id="model-form" class="model-grid"><label class="field" for="model-input">LiteLLM model<input id="model-input" name="model" maxlength="200" placeholder="ollama_chat/qwen3:1.7b" autocomplete="off"></label><label class="field" for="api-key-input">API key <span class="panel-kicker">optional · never persisted</span><input id="api-key-input" name="api_key" type="password" maxlength="1000" placeholder="Enter only on this machine" autocomplete="new-password"></label><button class="btn primary" id="model-save" type="submit">Apply runtime</button></form><div class="model-note">Keys are accepted for the current dashboard process only. For persistence across restarts, set the provider environment variable (for example OPENAI_API_KEY) before launching the dashboard.</div></div></section>
+    <div class="notice" style="margin-top:16px"><b>Local operator boundary.</b> Dashboard actions run only on this machine and require explicit confirmation. Tests, Git checks, and approval policy remain the source of truth.</div>
+    <footer><span>AI Dev Team · Executive operations surface</span><span id="updated">Last updated —</span></footer>
+  </main>
+  <script>
+    const stageAgents = { planning: 'project manager', architecture: 'software architect', implementation: 'python developer', testing: 'test engineer', review: 'code reviewer', security_review: 'security engineer', quality_gate: 'development director', human_approval: 'human operator' };
+    let chatSession = localStorage.getItem('ai-dev-chat-session') || `chat-${(crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36))}`;
+    let chatAgent = localStorage.getItem('ai-dev-chat-agent') || 'development_director';
+    const statusClass = status => ({ completed: 'green', awaiting_approval: 'amber', blocked: 'red', testing: 'cyan', review: 'blue', security_review: 'blue', quality_gate: 'cyan', in_progress: 'cyan', assigned: 'amber' }[status] || 'blue');
+    const label = value => String(value || 'unknown').replaceAll('_', ' ');
+    const escape = value => String(value ?? '').replace(/[&<>'"]/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' }[char]));
+    const time = value => { if (!value) return '—'; const date = new Date(value); return Number.isNaN(date.valueOf()) ? '—' : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
+    const meshCanvas = document.getElementById('network-canvas');
+    const meshContext = meshCanvas.getContext('2d');
+    const meshReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let meshNodes = [];
+    function meshResize() {
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const width = meshCanvas.clientWidth;
+      const height = meshCanvas.clientHeight;
+      meshCanvas.width = Math.max(1, Math.floor(width * ratio));
+      meshCanvas.height = Math.max(1, Math.floor(height * ratio));
+      meshContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+      meshNodes = Array.from({ length: 78 }, (_, index) => {
+        const angle = index * 2.399963;
+        const ring = index < 48 ? .08 + ((index * 17) % 100) / 100 * .34 : .38 + ((index * 29) % 100) / 100 * .54;
+        const wobble = Math.sin(index * 4.71) * .045;
+        return { x: width * (.5 + Math.cos(angle) * (ring + wobble) * 1.05), y: height * (.53 + Math.sin(angle) * (ring + wobble) * .72), phase: index * 1.37, radius: index % 11 === 0 ? 2.5 : index % 5 === 0 ? 1.7 : 1.05, bright: index % 8 === 0 };
+      });
+    }
+    function drawMesh(timestamp = 0) {
+      const width = meshCanvas.clientWidth;
+      const height = meshCanvas.clientHeight;
+      meshContext.clearRect(0, 0, width, height);
+      meshContext.fillStyle = '#040609'; meshContext.fillRect(0, 0, width, height);
+      for (let first = 0; first < meshNodes.length; first += 1) {
+        for (let second = first + 1; second < meshNodes.length; second += 1) {
+          const a = meshNodes[first]; const b = meshNodes[second];
+          const distance = Math.hypot(a.x - b.x, a.y - b.y);
+          if (distance > (first < 48 && second < 48 ? 82 : 118) && !(first % 9 === 0 && distance < 175)) continue;
+          meshContext.strokeStyle = `rgba(121, 143, 137, ${Math.max(.025, .12 - distance / 1350)})`;
+          meshContext.lineWidth = .55;
+          meshContext.beginPath(); meshContext.moveTo(a.x, a.y); meshContext.lineTo(b.x, b.y); meshContext.stroke();
+        }
+      }
+      for (const node of meshNodes) {
+        const pulse = meshReduced ? .5 : (Math.sin(timestamp * .0011 + node.phase) + 1) / 2;
+        const glow = node.radius + pulse * (node.bright ? 3 : 1.4);
+        meshContext.shadowBlur = node.bright ? 14 + pulse * 8 : 7;
+        meshContext.shadowColor = node.bright ? '#d7f66f' : '#8ebc68';
+        meshContext.fillStyle = node.bright ? '#d7f66f' : (node.phase % 3 > 1 ? '#c6d7d1' : '#91bc63');
+        meshContext.beginPath(); meshContext.arc(node.x, node.y, glow, 0, Math.PI * 2); meshContext.fill();
+      }
+      meshContext.shadowBlur = 0;
+      if (!meshReduced) requestAnimationFrame(drawMesh);
+    }
+    function renderMeshState(state) { document.getElementById('mesh-agent-count').textContent = state.agents?.length ?? '—'; }
+    meshResize(); drawMesh();
+    window.addEventListener('resize', () => { meshResize(); if (meshReduced) drawMesh(); });
+    async function request(path, options = {}) { const response = await fetch(path, options); const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Request failed'); return data; }
+    async function mutate(taskId, action, body = {}) {
+      if ((action === 'approve' || action === 'send_back' || action === 'block') && !window.confirm(action === 'approve' ? 'Approve this task for completion?' : action === 'block' ? 'Block this task and require intervention?' : 'Send this task back into active work?')) return;
+      try { await request(`/api/tasks/${encodeURIComponent(taskId)}/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Local-Operator': 'AI-DEV-LOCAL' }, body: JSON.stringify(body) }); await load(); }
+      catch (error) { window.alert(error.message); }
+    }
+    function actionButtons(task) {
+      if (task.status === 'assigned') return `<button class="btn primary" data-action="start" data-task="${escape(task.id)}">Start</button>`;
+      if (task.status === 'awaiting_approval') return `<button class="btn primary" data-action="approve" data-task="${escape(task.id)}">Approve</button><button class="btn danger" data-action="send_back" data-task="${escape(task.id)}">Send back</button>`;
+      if (['in_progress','testing','review','security_review','quality_gate'].includes(task.status)) return `<button class="btn" data-action="advance" data-task="${escape(task.id)}">Advance</button><button class="btn danger" data-action="block" data-task="${escape(task.id)}">Block</button>`;
+      if (task.status === 'blocked') return `<button class="btn" data-action="reopen" data-task="${escape(task.id)}">Reopen</button>`;
+      return '<span class="panel-kicker">No action</span>';
+    }
+    function renderQueue(tasks) {
+      const root = document.getElementById('queue-content'); document.getElementById('queue-count').textContent = `${tasks.length} tracked`;
+      if (!tasks.length) { root.innerHTML = '<div class="empty"><strong>Queue is clear</strong>No tracked work is waiting. Create a task through the Development Director to begin.</div>'; return; }
+      root.innerHTML = `<table><thead><tr><th>Task</th><th>Stage</th><th>Owner</th><th>Status</th><th>Operator</th></tr></thead><tbody>${tasks.map(task => `<tr><td><div class="task-id">${escape(task.id)}</div><div class="task-title">${escape(task.title)}</div></td><td><div>${escape(label(task.workflow.stage))}</div><div class="task-meta">${escape(task.workflow.assigned_agent || '—')}</div></td><td class="task-meta">${escape(task.agent)}</td><td><span class="badge ${statusClass(task.status)}">${escape(label(task.status))}</span></td><td>${actionButtons(task)}</td></tr>`).join('')}</tbody></table>`;
+      root.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => mutate(button.dataset.task, button.dataset.action)));
+    }
+    function renderHealth(state) {
+      const quality = state.quality.status === 'PASSED' ? '<span class="green">Passed</span>' : `<span class="amber">${escape(label(state.quality.status))}</span>`;
+      const git = state.git.available ? `<span class="${state.git.changed ? 'amber' : 'green'}">${state.git.changed} changed</span>` : '<span class="amber">Degraded</span>';
+      document.getElementById('health-content').innerHTML = `<div class="health-row"><span class="health-label">Quality gate</span><span class="health-value">${quality}</span></div><div class="health-row"><span class="health-label">Test boundary</span><span class="health-value cyan">Windows Job Object</span></div><div class="health-row"><span class="health-label">Agent fleet</span><span class="health-value">${state.agents.length} visible</span></div><div class="health-row"><span class="health-label">Repository</span><span class="health-value">${git}</span></div>`;
+    }
+    function renderPipeline(state) {
+      const current = state.tasks.find(task => task.workflow.stage && task.status !== 'completed')?.workflow.stage;
+      document.getElementById('pipeline-content').innerHTML = state.pipeline.map(stage => { const currentIndex = state.pipeline.indexOf(current); const index = state.pipeline.indexOf(stage); const cls = stage === current ? 'current' : (currentIndex >= 0 && index < currentIndex ? 'done' : ''); return `<div class="stage ${cls}"><span class="stage-marker"></span><span class="stage-name">${escape(label(stage))}</span><span class="stage-agent">${escape(stageAgents[stage])}</span></div>`; }).join('');
+    }
+    function renderApprovals(tasks) {
+      const root = document.getElementById('approval-content');
+      if (!tasks.length) { root.innerHTML = '<div class="empty" style="padding:24px 4px"><strong>No approvals queued</strong>Human gates are clear.</div>'; return; }
+      root.innerHTML = tasks.map(task => `<div class="approval-item"><span class="task-id">${escape(task.id)}</span><strong>${escape(task.title)}</strong><div class="approval-actions"><button class="btn primary" data-action="approve" data-task="${escape(task.id)}">Approve</button><button class="btn danger" data-action="send_back" data-task="${escape(task.id)}">Send back</button></div></div>`).join('');
+      root.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => mutate(button.dataset.task, button.dataset.action)));
+    }
+    function renderActivity(tasks) {
+      const events = tasks.flatMap(task => (task.history || []).map(event => ({ ...event, task }))).sort((a,b) => String(b.at).localeCompare(String(a.at))).slice(0, 6);
+      document.getElementById('activity-content').innerHTML = events.length ? events.map(event => `<div class="event"><span class="event-dot"></span><span class="event-text"><b>${escape(event.task.id)}</b> ${escape(event.from ? `moved from ${label(event.from)} to ${label(event.to)}` : `entered ${label(event.to)}`)}</span><span class="event-time">${time(event.at)}</span></div>`).join('') : '<div class="empty" style="padding:24px">No transitions recorded yet.</div>';
+    }
+    function renderModel(model) {
+      if (!model) return;
+      document.getElementById('model-input').value = model.model || '';
+      const ready = model.key_configured || !model.key_required;
+      document.getElementById('model-runtime-status').textContent = ready ? 'Ready' : 'Key needed';
+      document.getElementById('model-runtime-status').className = `badge ${ready ? 'green' : 'amber'}`;
+      const key = model.key_required ? (model.key_configured ? `Key: configured via ${escape(model.key_source)}` : `Key: ${escape(model.key_env || 'provider environment')}`) : 'Key: not required for local runtime';
+      document.getElementById('model-status').innerHTML = `<span>Provider <strong>${escape(model.provider)}</strong></span><span>Model <strong>${escape(model.model)}</strong></span><span>${key}</span><span>Config source <strong>${escape(model.source)}</strong></span>`;
+    }
+    function renderChatAgents(agents) {
+      const select = document.getElementById('chat-agent');
+      if (!select.options.length) select.innerHTML = agents.map(agent => `<option value="${escape(agent.name)}">${escape(agent.label)}</option>`).join('');
+      if ([...select.options].some(option => option.value === chatAgent)) select.value = chatAgent;
+    }
+    function renderChat(messages) {
+      const root = document.getElementById('chat-messages');
+      if (!messages || !messages.length) { root.innerHTML = '<div class="chat-empty">Select an agent and send a message to begin.</div>'; return; }
+      root.innerHTML = messages.map(message => `<div class="chat-message ${message.role === 'user' ? 'user' : 'assistant'}"><div class="chat-role">${message.role === 'user' ? 'You' : escape(chatAgent.replaceAll('_', ' '))}</div>${escape(message.content)}</div>`).join('');
+      root.scrollTop = root.scrollHeight;
+    }
+    async function loadChat() {
+      try { const session = await request(`/api/chat?session_id=${encodeURIComponent(chatSession)}`); chatAgent = session.agent || chatAgent; renderChat(session.messages); document.getElementById('chat-status').textContent = `Local-only chat · session ${chatSession}`; }
+      catch (error) { document.getElementById('chat-status').textContent = `Chat unavailable · ${error.message}`; }
+    }
+    async function sendChat(event) {
+      event.preventDefault(); const input = document.getElementById('chat-input'); const button = document.getElementById('chat-send'); const message = input.value.trim(); if (!message) return;
+      input.disabled = true; button.disabled = true; document.getElementById('chat-status').textContent = 'Agent is thinking…';
+      try { const result = await request('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Local-Operator': 'AI-DEV-LOCAL' }, body: JSON.stringify({ session_id: chatSession, agent: chatAgent, message }) }); input.value = ''; renderChat(result.messages); document.getElementById('chat-status').textContent = `Local-only chat · session ${chatSession}`; }
+      catch (error) { document.getElementById('chat-status').textContent = `Chat error · ${error.message}`; }
+      finally { input.disabled = false; button.disabled = false; input.focus(); }
+    }
+    function render(state) {
+      const m = state.metrics; document.getElementById('metric-system').textContent = label(state.system); document.getElementById('metric-system-detail').textContent = state.system === 'ready' ? 'No blocked tasks' : `${m.blocked} blocked task${m.blocked === 1 ? '' : 's'}`; document.getElementById('metric-active').textContent = m.active; document.getElementById('metric-approval').textContent = m.approval; document.getElementById('metric-blocked').textContent = m.blocked; document.getElementById('metric-git').textContent = state.git.available ? state.git.changed : '—'; document.getElementById('metric-git-detail').textContent = state.git.available ? `${state.git.changed} changed path${state.git.changed === 1 ? '' : 's'}` : 'Git unavailable'; renderQueue(state.tasks); renderHealth(state); renderPipeline(state); renderApprovals(state.tasks.filter(task => task.status === 'awaiting_approval')); renderActivity(state.tasks); renderChatAgents(state.chat_agents || []); document.getElementById('updated').textContent = `Last updated ${new Date(state.generated_at).toLocaleTimeString()}`; document.getElementById('live-state').textContent = 'Live · local';
+    }
+    const baseRender = render;
+    render = state => { baseRender(state); renderModel(state.model); renderMeshState(state); };
+    async function load() { try { render(await request('/api/state')); } catch (error) { document.getElementById('live-state').textContent = 'Offline'; document.getElementById('live-state').style.color = 'var(--red)'; } }
+    async function saveModel(event) {
+      event.preventDefault();
+      const button = document.getElementById('model-save');
+      const model = document.getElementById('model-input').value.trim();
+      const keyInput = document.getElementById('api-key-input');
+      const apiKey = keyInput.value;
+      if (!model) return;
+      button.disabled = true;
+      button.textContent = 'Applying…';
+      try {
+        await request('/api/model', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Local-Operator': 'AI-DEV-LOCAL' }, body: JSON.stringify({ model, ...(apiKey ? { api_key: apiKey } : {}) }) });
+        keyInput.value = '';
+        await load();
+      } catch (error) { window.alert(error.message); }
+      finally { button.disabled = false; button.textContent = 'Apply runtime'; }
+    }
+    document.getElementById('model-form').addEventListener('submit', saveModel);
+    document.getElementById('refresh').addEventListener('click', load); document.getElementById('chat-form').addEventListener('submit', sendChat); document.getElementById('chat-agent').addEventListener('change', event => { chatAgent = event.target.value; localStorage.setItem('ai-dev-chat-agent', chatAgent); loadChat(); }); document.getElementById('new-chat').addEventListener('click', () => { chatSession = `chat-${(crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36))}`; localStorage.setItem('ai-dev-chat-session', chatSession); loadChat(); }); load(); loadChat(); setInterval(load, 15000);
+  </script>
+</body>
+</html>

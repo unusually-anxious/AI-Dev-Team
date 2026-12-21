@@ -1,0 +1,21 @@
+{
+  "name": "ai-dev-team",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Use the Python test suite: python -m pytest -q -p no:cacheprovider workspace tests\"",
+    "test:e2e": "node scripts/browser-smoke.cjs",
+    "test:dashboard": "node scripts/dashboard-qa.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}

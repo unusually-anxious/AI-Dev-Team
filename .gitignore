@@ -1,0 +1,17 @@
+node_modules/
+.venv/
+.[!.]*/
+!.github/
+workspace/
+data/
+.npm-cache/
+.playwright-browsers/
+__pycache__/
+*.pyc
+
+# Local recovery copies are retained on disk but are not source artifacts.
+dev_team/*backup*.py
+dev_team/agent_before*.py
+dev_team/agent_pre_task_fix*.py
+dev_team/agent.py.bak
+skills/version-control/SKILL.md
