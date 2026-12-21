@@ -15,15 +15,19 @@ async function main() {
     for (const viewport of [{ width: 1440, height: 900, name: 'desktop-1440' }, { width: 390, height: 844, name: 'mobile-390' }]) {
       const page = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height } });
       page.on('console', message => { if (message.type() === 'error') errors.push(`${viewport.name}: ${message.text()}`); });
+      page.on('response', response => { if (response.status() >= 400) errors.push(`${viewport.name}: ${response.status()} ${response.url()}`); });
       const response = await page.goto(target, { waitUntil: 'networkidle', timeout: 30000 });
       if (!response || response.status() >= 400) throw new Error(`Dashboard returned ${response ? response.status() : 'no response'}`);
       if ((await page.title()) !== 'AI Dev Team · Command Center') throw new Error('Unexpected dashboard title');
-      await page.getByRole('heading', { name: 'Command center' }).waitFor();
-      await page.getByRole('heading', { name: 'Agent mesh' }).waitFor();
-      await page.getByText('Queue is clear').waitFor();
-      await page.getByRole('heading', { name: 'Agent console' }).waitFor();
-      await page.getByText('Model runtime', { exact: true }).waitFor();
+      await page.getByRole('button', { name: 'New chat' }).waitFor();
+      await page.getByRole('region', { name: 'Chat with Development Director' }).getByText('Development Director', { exact: true }).waitFor();
+      await page.getByText('Agent activity', { exact: true }).waitFor();
       await page.screenshot({ path: path.join(artifactDir, `${viewport.name}.png`), fullPage: true });
+      if (viewport.width < 1024) await page.getByRole('button', { name: 'Open navigation' }).click();
+      await page.getByRole('button', { name: 'Command center' }).click();
+      await page.getByRole('heading', { name: 'Command center' }).waitFor();
+      await page.getByText('Agent directory', { exact: true }).waitFor();
+      await page.screenshot({ path: path.join(artifactDir, `${viewport.name}-command-center.png`), fullPage: true });
       await page.close();
     }
     const apiBase = target.replace(/\/$/, '');
@@ -38,7 +42,7 @@ async function main() {
     const unauthorizedModel = await fetch(`${apiBase}/api/model`, { method: 'POST', body: '{}' });
     if (unauthorizedModel.status !== 403) throw new Error(`Model mutation guard returned ${unauthorizedModel.status}`);
     if (errors.length) throw new Error(errors.join('; '));
-    console.log(JSON.stringify({ target, status: 'passed', consoleErrors: errors, artifacts: ['desktop-1440.png', 'mobile-390.png'] }, null, 2));
+    console.log(JSON.stringify({ target, status: 'passed', consoleErrors: errors, artifacts: ['desktop-1440.png', 'mobile-390.png', 'desktop-1440-command-center.png', 'mobile-390-command-center.png'] }, null, 2));
   } finally {
     await browser.close();
   }

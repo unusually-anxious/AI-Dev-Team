@@ -19,6 +19,7 @@ from google.genai import types
 
 from .agent import refresh_model, root_agent, specialists
 from .audit import record_event
+from .orchestration import begin_run, finish_run, record_activity, session_activity
 from .security import bounded_text
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -98,12 +99,32 @@ def session_view(session_id: str) -> dict[str, Any]:
     session_id = _validate_session(session_id)
     session = _read_sessions().get(session_id)
     if not isinstance(session, dict):
-        return {"session_id": session_id, "agent": DEFAULT_AGENT, "messages": []}
+        return {"session_id": session_id, "agent": DEFAULT_AGENT, "messages": [], **session_activity(session_id)}
     return {
         "session_id": session_id,
         "agent": session.get("agent", DEFAULT_AGENT),
         "messages": session.get("messages", [])[-MAX_HISTORY_MESSAGES:],
+        **session_activity(session_id),
     }
+
+
+def list_sessions() -> list[dict[str, Any]]:
+    """Return compact conversation history for the sidebar."""
+    sessions = _read_sessions()
+    items = []
+    for session_id, session in sessions.items():
+        if not isinstance(session, dict):
+            continue
+        messages = session.get("messages", []) if isinstance(session.get("messages"), list) else []
+        last = messages[-1].get("content", "") if messages and isinstance(messages[-1], dict) else ""
+        items.append({
+            "session_id": session_id,
+            "agent": session.get("agent", DEFAULT_AGENT),
+            "updated_at": session.get("updated_at"),
+            "preview": bounded_text(last, limit=90),
+            "message_count": len(messages),
+        })
+    return sorted(items, key=lambda item: item.get("updated_at") or "", reverse=True)[:MAX_STORED_SESSIONS]
 
 
 def _prompt_for(history: list[dict[str, str]], message: str, agent: Agent) -> str:
@@ -126,12 +147,23 @@ async def _invoke(agent: Agent, prompt: str, session_id: str) -> str:
     all_text: list[str] = []
     final_text: list[str] = []
     async for event in runner.run_async(user_id="local-operator", session_id=f"adk-{session_id}", new_message=content):
+        author = getattr(event, "author", None)
+        if author and author != "development_director":
+            record_activity(session_id, "handoff", author, f"Director delegated work to {author.replace('_', ' ')}.", status="running")
         event_text = []
         event_content = getattr(event, "content", None)
         for part in getattr(event_content, "parts", []) or []:
             text = getattr(part, "text", None)
             if text:
                 event_text.append(text)
+            function_call = getattr(part, "function_call", None)
+            if function_call is not None:
+                tool_name = getattr(function_call, "name", None) or "agent tool"
+                record_activity(session_id, "tool_call", author or agent.name, f"{author or agent.name} called a bounded tool.", status="running", tool=tool_name)
+            function_response = getattr(part, "function_response", None)
+            if function_response is not None:
+                tool_name = getattr(function_response, "name", None) or "agent tool"
+                record_activity(session_id, "tool_result", author or agent.name, f"{author or agent.name} received a tool result.", status="running", tool=tool_name)
         all_text.extend(event_text)
         is_final = getattr(event, "is_final_response", lambda: False)()
         if is_final:
@@ -153,9 +185,26 @@ def send_message(session_id: str, message: str, agent_name: str | None = None) -
     session["agent"] = agent.name
     history = session.get("messages", []) if isinstance(session.get("messages"), list) else []
     prompt = _prompt_for(history, message, agent)
-    response = asyncio.run(_invoke(agent, prompt, session_id))
-    session["messages"] = [*history, {"role": "user", "content": message}, {"role": "assistant", "content": response}][-MAX_HISTORY_MESSAGES:]
+    begin_run(session_id)
+    record_activity(session_id, "user_request", agent.name, "Request accepted by the selected agent.", status="running")
+    try:
+        response = asyncio.run(_invoke(agent, prompt, session_id))
+    except Exception:
+        finish_run(session_id, success=False)
+        raise
+    finish_run(session_id)
+    session["messages"] = [
+        *history,
+        {"role": "user", "content": message, "at": _now()},
+        {"role": "assistant", "content": response, "at": _now()},
+    ][-MAX_HISTORY_MESSAGES:]
     session["updated_at"] = _now()
     _write_sessions(sessions)
     record_event("chat_message", session_id=session_id, agent=agent.name)
-    return {"session_id": session_id, "agent": agent.name, "message": {"role": "assistant", "content": response}, "messages": session["messages"]}
+    return {
+        "session_id": session_id,
+        "agent": agent.name,
+        "message": {"role": "assistant", "content": response},
+        "messages": session["messages"],
+        **session_activity(session_id),
+    }

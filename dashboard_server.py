@@ -13,7 +13,8 @@ from urllib.parse import urlparse
 
 from dev_team import task_tools, workflow
 from dev_team.agent import refresh_model
-from dev_team.chat_service import available_agents, send_message, session_view
+from dev_team.chat_service import available_agents, list_sessions, send_message, session_view
+from dev_team.orchestration import activity_snapshot
 from dev_team.model_config import configure_runtime, model_status
 from dev_team.security import bounded_text
 
@@ -51,9 +52,11 @@ def _git_snapshot() -> dict[str, Any]:
 def _agent_snapshot() -> list[dict[str, Any]]:
     try:
         from dev_team.agent import root_agent
+        from dev_team.orchestration import activity_snapshot
 
-        agents = [{"name": root_agent.name, "tools": len(root_agent.tools), "role": "director"}]
-        agents.extend({"name": agent.name, "tools": len(agent.tools), "role": "specialist"} for agent in root_agent.sub_agents)
+        active_agents = {item.get("active_agent") for item in activity_snapshot().get("active_runs", [])}
+        agents = [{"name": root_agent.name, "tools": len(root_agent.tools), "role": "director", "availability": "working" if root_agent.name in active_agents else "available", "active": root_agent.name in active_agents}]
+        agents.extend({"name": agent.name, "tools": len(agent.tools), "role": "specialist", "availability": "working" if agent.name in active_agents else "available", "active": agent.name in active_agents} for agent in root_agent.sub_agents)
         return agents
     except Exception as exc:  # Dashboard availability must not depend on optional model packages.
         return [{"name": "Agent inventory unavailable", "tools": 0, "role": "degraded", "error": type(exc).__name__}]
@@ -119,6 +122,7 @@ def build_state() -> dict[str, Any]:
         "quality": _quality_snapshot(),
         "pipeline": [stage for stage, _, _ in workflow.STAGES],
         "chat_agents": available_agents(),
+        "orchestration": activity_snapshot(),
         "model": model_status(),
         "controls": {"local_only": True, "operator_confirmation": True},
     }
@@ -162,6 +166,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802 - stdlib handler API
         path = urlparse(self.path).path
+        if path == "/favicon.ico":
+            self._send(204, "image/x-icon", b"")
+            return
         if path in {"/", "/dashboard.html"}:
             try:
                 self._send(200, "text/html; charset=utf-8", HTML_FILE.read_bytes())
@@ -179,6 +186,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json(200, session_view(session_id))
             except ValueError as exc:
                 self._json(400, {"error": str(exc)})
+            return
+        if path == "/api/sessions":
+            self._json(200, {"sessions": list_sessions()})
             return
         self._json(404, {"error": "Not found"})
 
